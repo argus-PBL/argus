@@ -1,0 +1,39 @@
+// 1. 사용자 관리 
+Table profiles {
+  id uuid [pk]
+  email varchar [unique]
+  full_name varchar
+}
+
+// 2. 쇼핑몰 상품 데이터
+Table products {
+  id bigint [pk]
+  name varchar
+  price int
+  category varchar
+  image_url varchar
+  stock int
+}
+
+// 3. 고객센터 및 채용 정보 
+Table faqs {
+  id bigint [pk]
+  question text
+  answer text
+}
+
+Table jobs {
+  id bigint [pk]
+  title varchar
+  department varchar
+  tags text[] 
+}
+
+// 4. 보안 관제
+Table security_logs {
+  id bigint [pk]
+  user_id uuid [ref: > profiles.id]
+  event_type varchar
+  is_malicious boolean
+  metadata jsonb
+}
