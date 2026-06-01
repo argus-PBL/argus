@@ -1,39 +1,46 @@
-// 1. 사용자 관리 
+// 1. 쇼핑몰 운영 데이터
 Table profiles {
   id uuid [pk]
   email varchar [unique]
   full_name varchar
 }
 
-// 2. 쇼핑몰 상품 데이터
 Table products {
   id bigint [pk]
   name varchar
   price int
   category varchar
-  image_url varchar
   stock int
 }
 
-// 3. 고객센터 및 채용 정보 
-Table faqs {
-  id bigint [pk]
-  question text
-  answer text
-}
-
-Table jobs {
-  id bigint [pk]
-  title varchar
-  department varchar
-  tags text[] 
-}
-
-// 4. 보안 관제
-Table security_logs {
+Table carts {
   id bigint [pk]
   user_id uuid [ref: > profiles.id]
-  event_type varchar
-  is_malicious boolean
-  metadata jsonb
+  product_id bigint [ref: > products.id]
+  quantity int
+  created_at timestamp
+}
+
+// 2. 트래픽 로그
+Table traffic_logs {
+  id bigint [pk]
+  
+  // 그래프 학습을 위한 관계 정보
+  source_id uuid [ref: > profiles.id] // 행위자(User)
+  target_id bigint                  // 대상 리소스(Product/Cart 등)
+  
+  // 시계열 및 환경 정보
+  ip_address varchar
+  timestamp timestamp
+  status_code int                   // 응답 코드 (200, 403, 404 등)
+  
+  // 공격/정상 라벨링
+  method varchar
+  endpoint varchar
+  request_payload jsonb             // 공격 페이로드 및 요청 내용
+  is_malicious boolean              // 라벨: 정상(False) / 공격(True)
+  attack_type varchar               // 공격 유형 
+  
+  // 이중 메모리 구조(Dual Memory) 구현용 필드
+  is_confirmed_clean boolean        // 확실한 정상 데이터 여부
 }
