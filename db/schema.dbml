@@ -1,46 +1,65 @@
-// 1. 쇼핑몰 운영 데이터
+// 1. 유저 및 인증 정보
 Table profiles {
   id uuid [pk]
   email varchar [unique]
   full_name varchar
+  password varchar // 일반 회원가입 시 사용
+  naver_id varchar // 네이버 연동 시 사용 (빈 값 가능)
+  phone varchar
+  points int [default: 0]
+  created_at timestamp
 }
 
+// 2. 배송지 정보
+Table addresses {
+  id bigint [pk]
+  user_id uuid [ref: > profiles.id]
+  recipient_name varchar
+  phone varchar
+  zip_code varchar
+  address_line1 varchar
+  address_line2 varchar
+  is_default boolean [default: false]
+}
+
+// 3. 상품 및 세일 관리
 Table products {
   id bigint [pk]
   name varchar
-  price int
+  description text
+  original_price int
+  sale_price int // 세일가
   category varchar
   stock int
 }
 
+// 4. 구매 프로세스
 Table carts {
   id bigint [pk]
   user_id uuid [ref: > profiles.id]
   product_id bigint [ref: > products.id]
   quantity int
+}
+
+Table orders {
+  id bigint [pk]
+  user_id uuid [ref: > profiles.id]
+  address_id bigint [ref: > addresses.id]
+  total_amount int
+  payment_method varchar // card, naver_pay 등
+  status varchar // pending, completed, cancelled
   created_at timestamp
 }
 
-// 2. 트래픽 로그
+// 5. 보안 관제 및 로그 
 Table traffic_logs {
   id bigint [pk]
-  
-  // 그래프 학습을 위한 관계 정보
-  source_id uuid [ref: > profiles.id] // 행위자(User)
-  target_id bigint                  // 대상 리소스(Product/Cart 등)
-  
-  // 시계열 및 환경 정보
+  source_id uuid [ref: > profiles.id]
+  target_id bigint
   ip_address varchar
   timestamp timestamp
-  status_code int                   // 응답 코드 (200, 403, 404 등)
-  
-  // 공격/정상 라벨링
+  status_code int
   method varchar
   endpoint varchar
-  request_payload jsonb             // 공격 페이로드 및 요청 내용
-  is_malicious boolean              // 라벨: 정상(False) / 공격(True)
-  attack_type varchar               // 공격 유형 
-  
-  // 이중 메모리 구조(Dual Memory) 구현용 필드
-  is_confirmed_clean boolean        // 확실한 정상 데이터 여부
+  request_payload jsonb
 }
