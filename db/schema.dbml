@@ -61,5 +61,5 @@ Table traffic_logs {
   status_code int
   method varchar
   endpoint varchar
-  request_payload jsonb
+  request_payload json
 }
