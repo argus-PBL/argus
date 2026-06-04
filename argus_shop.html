@@ -871,4 +871,13 @@ document.getElementById('job-list').innerHTML=jobs.map(j=>`
 
 renderProducts('all');
 updateBadge();
+  async function sendToDB(productName, actionName) {
+    const response = await fetch('http://127.0.0.1:5000/api/add-log', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: productName, action: actionName })
+    });
+    const result = await response.json();
+    alert("연동 완료! DB에 저장되었습니다.");
+}
 </script>
