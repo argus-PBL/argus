@@ -807,10 +807,17 @@ function renderProducts(f){
       <div class="pimg-wrap">
         <img src="${p.img}" alt="${p.name}" loading="lazy">
         ${p.badge?`<span class="pbadge ${p.badge==='new'?'bnew':'bsale'}">${p.badge==='new'?'NEW':'SALE'}</span>`:''}
-        <div class="pactions">
-          <button onclick="event.stopPropagation();addCart(${p.id})">장바구니</button>
-          <button class="wl" onclick="event.stopPropagation();toast('위시리스트 추가')">♡</button>
-        </div>
+        // ... (생략)
+<div class="pactions">
+  <button onclick="event.stopPropagation(); sendToDB(${p.id}, 'add_to_cart'); addCart(${p.id})">
+    장바구니
+  </button>
+  
+  <button class="wl" onclick="event.stopPropagation(); sendToDB(${p.id}, 'add_wishlist'); toast('위시리스트 추가')">
+    ♡
+  </button>
+</div>
+// ... (생략)
       </div>
       <div class="pinfo">
         <div class="pbrand">ARGUS</div>
