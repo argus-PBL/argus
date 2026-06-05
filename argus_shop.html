@@ -799,26 +799,23 @@ function doCheckout(){
 }
 
 function renderProducts(f){
-  const list=f==='all'?PRODUCTS:f==='sale'?PRODUCTS.filter(p=>p.badge==='sale'):PRODUCTS.filter(p=>p.cat===f);
-  const titles={all:'신상품',women:'우먼 컬렉션',men:'맨 컬렉션',sale:'세일 상품'};
-  document.getElementById('prod-title').textContent=titles[f];
-  document.getElementById('pgrid').innerHTML=list.map(p=>`
-    <div class="pcard" onclick="toast('${p.name} 상세 페이지')">
+  const list = f === 'all' ? PRODUCTS : f === 'sale' ? PRODUCTS.filter(p => p.badge === 'sale') : PRODUCTS.filter(p => p.cat === f);
+  const titles = {all:'신상품', women:'우먼 컬렉션', men:'맨 컬렉션', sale:'세일 상품'};
+  document.getElementById('prod-title').textContent = titles[f];
+
+  document.getElementById('pgrid').innerHTML = list.map(p => `
+    <div class="pcard" onclick="sendToDB(${p.id}, 'view_detail'); toast('${p.name} 상세 페이지')">
       <div class="pimg-wrap">
         <img src="${p.img}" alt="${p.name}" loading="lazy">
-        ${p.badge?`<span class="pbadge ${p.badge==='new'?'bnew':'bsale'}">${p.badge==='new'?'NEW':'SALE'}</span>`:''}
-        // ... (생략)
-<div class="pactions">
-  <button onclick="event.stopPropagation(); sendToDB(${p.id}, 'add_to_cart'); addCart(${p.id})">
-    장바구니
-  </button>
-  
-  <button class="wl" onclick="event.stopPropagation(); sendToDB(${p.id}, 'add_wishlist'); toast('위시리스트 추가')">
-    ♡
-  </button>
-</div>
-// ... (생략)
+        ${p.badge ? `<span class="pbadge ${p.badge==='new'?'bnew':'bsale'}">${p.badge==='new'?'NEW':'SALE'}</span>`:''}
+        
+        <div class="pactions">
+          <button onclick="event.stopPropagation(); sendToDB(${p.id}, 'add_to_cart'); addCart(${p.id})">장바구니</button>
+          
+          <button class="wl" onclick="event.stopPropagation(); sendToDB(${p.id}, 'add_wishlist'); toast('위시리스트 추가')">♡</button>
+        </div>
       </div>
+      
       <div class="pinfo">
         <div class="pbrand">ARGUS</div>
         <div class="pname">${p.name}</div>
