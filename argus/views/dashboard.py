@@ -4,63 +4,82 @@ from utils import render_custom_metric, render_graph, get_incident
 def tab_dashboard():
     # 1. 상단 KPI
     k1, k2, k3, k4 = st.columns(4)
-    # 이미지 경로를 실제 존재하는 파일명으로 확인하세요 (예: warning.png 등)
     render_custom_metric(k1, "warning.png", "Host Threat Score", "9%", "Last refreshed: 11:06:17")
     render_custom_metric(k2, "loupe.png", "New Detections", "4,769", "Last refreshed: 11:06:17")
     render_custom_metric(k3, "hunting.png", "Total Hunting Leads", "60,201", "Last refreshed: 11:06:17")
     render_custom_metric(k4, "solution.png", "Remediated", "11", "Last refreshed: 11:06:17")
 
     st.markdown("<br>", unsafe_allow_html=True)
-    
-    left, center, right = st.columns([1, 1.4, 1])
 
-    # 2. Alerts 블록
-    with left:
+    # 2. 상태에 따른 동적 레이아웃 설정
+    is_panel_open = st.session_state.get("dash_selected") is not None
+
+    if is_panel_open:
+        col_main, col_panel = st.columns([1, 2])
+    else:
+        # 패널이 닫혀있을 때 중앙 배치
+        _, col_main, _ = st.columns([1, 2, 1])
+
+    # 3. Alerts 리스트
+    with col_main:
         with st.container(border=True):
             st.markdown("### Alerts")
-            tab1, tab2, tab3 = st.tabs(["Recent", "Filters", "Status"])
-            
-            with tab1:
-                # 리스트 컨테이너 높이 제한 (스크롤 가능하게)
-                with st.container(height=300):
-                    for inc in st.session_state.incidents:
-                        c1, c2, c3 = st.columns([0.2, 3, 1])
-                        c1.checkbox("", key=f"dash_check_{inc['id']}", label_visibility="collapsed")
-                        
-                        # 선택된 항목 강조 스타일
-                        is_selected = st.session_state.dash_selected == inc['id']
-                        btn_type = "primary" if is_selected else "secondary"
-                        
-                        if c2.button(inc["name"], key=f"dash_title_{inc['id']}", use_container_width=True, type=btn_type):
-                            st.session_state.dash_selected = inc["id"]
-                            st.rerun()
-                        c3.caption(inc["status"])
+            for inc in st.session_state.incidents:
+                is_selected = st.session_state.dash_selected == inc['id']
+                
+                # 버튼과 상태 문구를 좌우로 배치 (비율 4:1)
+                c_btn, c_stat = st.columns([4, 1])
+                
+                with c_btn:
+                    if st.button(inc['name'], key=f"btn_{inc['id']}", use_container_width=True, 
+                                 type="primary" if is_selected else "secondary"):
+                        st.session_state.dash_selected = inc['id']
+                        st.rerun()
+                
+                with c_stat:
+                    # 버튼 높이와 맞추기 위해 상단 마진 추가 (필요 시)
+                    st.markdown("<div style='height: 10px;'></div>", unsafe_allow_html=True)
+                    st.caption(inc["status"])
 
-    # 3. Graph 블록
-    with center:
-        with st.container(border=True):
-            st.markdown("### Interconnected Alert Graph")
-            render_graph(st.session_state.dash_selected, height=350)
+    # 4. 상세 슬라이드 패널 (클릭 시에만 생성)
+    if is_panel_open:
+        with col_panel:
+            with st.container(border=True):
+                sel = get_incident(st.session_state.dash_selected)
+                
+                # 상단 헤더 및 닫기 버튼
+                c_header, c_close = st.columns([10, 1])
+                
+                with c_header:
+                    st.markdown(f"### {sel['name']} Details")
+                
+                with c_close:
+                    # 버튼 내 여백을 제거하고 우측 정렬 강제
+                    if st.button("✕", key="close_btn", use_container_width=True):
+                        st.session_state.dash_selected = None
+                        st.rerun()
+                
+                # 상단: 그래프와 AI 영역 좌우 배치
+                left_panel, right_panel = st.columns([1, 1])
+                with left_panel:
+                    render_graph(sel['id'], height=300)
+                with right_panel:
+                    st.markdown("### AI Summary")
+                    st.markdown(f"""
+                        <div class='ai-summary-box'>
+                            <div>🤖 {sel['ai']}</div>
+                        </div>
+                    """, unsafe_allow_html=True)
+                
+                # 하단: 채팅 영역
+                st.divider()
+                st.markdown("#### Chat")
+                for msg in st.session_state.dash_chat:
+                    with st.chat_message(msg["role"]):
+                        st.write(msg["text"])
+                
+                if prompt := st.chat_input("Ask about this alert...", key="dash_chat_in"):
+                    st.session_state.dash_chat.append({"role": "user", "text": prompt})
+                    st.rerun()
 
-    # 4. AI Summary 블록
-    with right:
-        with st.container(border=True, height=435): # 높이를 고정하여 균형 맞춤
-            st.markdown("### AI Summary")
-            sel = get_incident(st.session_state.dash_selected)
-            
-            st.markdown(f"""
-                <div class='ai-summary-box'>
-                    <div style='font-weight: bold; margin-bottom: 8px;'>{sel['name']}</div>
-                    <div>🤖 {sel['ai']}</div>
-                </div>
-            """, unsafe_allow_html=True)
-            
-            # 채팅 영역
-            for msg in st.session_state.dash_chat:
-                with st.chat_message(msg["role"]):
-                    st.write(msg["text"])
-            
-            if prompt := st.chat_input("Ask about this host or alert...", key="dash_chat_in"):
-                st.session_state.dash_chat.append({"role": "user", "text": prompt})
-                # 여기에 간단한 더미 응답 추가 로직을 넣으면 더 좋습니다.
-                st.rerun()
+    

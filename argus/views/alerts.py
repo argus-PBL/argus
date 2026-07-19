@@ -38,23 +38,30 @@ def render_alert_list():
         st.info("No incidents found.")
         return
 
+    # views/alerts.py의 render_alert_list 함수 내부 수정
     for inc in rows:
-        c1, c2, c3 = st.columns([0.5, 4, 1.6])
-        c1.markdown(f"<div style='margin-top: 10px;'>{SEV_COLOR[inc['severity']]}</div>", unsafe_allow_html=True)
-        
-        with c2:
+        # 컬럼을 2개로 줄여 레이아웃 재배치 (불필요한 c1 공간 제거)
+        c1, c2 = st.columns([4, 1]) 
+    
+        with c1:
+        # Severity 아이콘을 버튼 앞에 배치하거나 별도 마크다운으로 처리
             unread = inc["status"] == "Unread"
-            label = f"**{inc['name']}**" if not unread else f"🔵 **{inc['name']}**"
-            if st.button(label, key=f"open_{inc['id']}", use_container_width=True):
+            label = f"{SEV_COLOR[inc['severity']]} **{inc['name']}**" if not unread else f"{SEV_COLOR[inc['severity']]} 🔵 **{inc['name']}**"
+        
+            # 버튼의 key를 완전히 새로운 값으로 변경하여 캐시 오인 방지
+            if st.button(label, key=f"alert_btn_final_{inc['id']}", use_container_width=True):
                 if unread: inc["status"] = "In Progress"
                 st.session_state.selected = inc["id"]
                 st.rerun()
             st.caption(f"🤖 {inc['ai']}")
             
-        with c3:
-            # 상태 변경 로직
-            new_status = st.selectbox("Status", STATUSES, index=STATUSES.index(inc["status"]),
-                                      key=f"st_{inc['id']}", label_visibility="collapsed")
+        with c2:
+            new_status = st.selectbox(
+                "Status", STATUSES, 
+                index=STATUSES.index(inc["status"]),
+                key=f"status_select_final_{inc['id']}", 
+                label_visibility="collapsed"
+            )
             if new_status != inc["status"]:
                 if new_status == "Resolved":
                     st.session_state.confirm_resolve = inc["id"]
