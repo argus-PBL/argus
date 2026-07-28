@@ -2,6 +2,7 @@ import streamlit as st
 from utils import render_custom_metric, render_graph, get_incident
 
 def tab_dashboard():
+    
     # 1. 상단 KPI
     k1, k2, k3, k4 = st.columns(4)
     render_custom_metric(k1, "warning.png", "Host Threat Score", "9%", "Last refreshed: 11:06:17")
@@ -32,12 +33,11 @@ def tab_dashboard():
                 
                 with c_btn:
                     if st.button(inc['name'], key=f"btn_{inc['id']}", use_container_width=True, 
-                                 type="primary" if is_selected else "secondary"):
+                                   type="primary" if is_selected else "secondary"):
                         st.session_state.dash_selected = inc['id']
                         st.rerun()
                 
                 with c_stat:
-                    # 버튼 높이와 맞추기 위해 상단 마진 추가 (필요 시)
                     st.markdown("<div style='height: 10px;'></div>", unsafe_allow_html=True)
                     st.caption(inc["status"])
 
@@ -54,15 +54,16 @@ def tab_dashboard():
                     st.markdown(f"### {sel['name']} Details")
                 
                 with c_close:
-                    # 버튼 내 여백을 제거하고 우측 정렬 강제
                     if st.button("✕", key="close_btn", use_container_width=True):
                         st.session_state.dash_selected = None
                         st.rerun()
                 
-                # 상단: 그래프와 AI 영역 좌우 배치
-                left_panel, right_panel = st.columns([1, 1])
+                # 메인 영역: 좌측 그래프 / 우측 (AI Summary + Chat)
+                left_panel, right_panel = st.columns([1.4, 1])
+                
                 with left_panel:
-                    render_graph(sel['id'], height=300)
+                    render_graph(sel['id'], height=350)
+                    
                 with right_panel:
                     st.markdown("### AI Summary")
                     st.markdown(f"""
@@ -70,16 +71,18 @@ def tab_dashboard():
                             <div>🤖 {sel['ai']}</div>
                         </div>
                     """, unsafe_allow_html=True)
-                
-                # 하단: 채팅 영역
-                st.divider()
-                st.markdown("#### Chat")
-                for msg in st.session_state.dash_chat:
-                    with st.chat_message(msg["role"]):
-                        st.write(msg["text"])
-                
-                if prompt := st.chat_input("Ask about this alert...", key="dash_chat_in"):
-                    st.session_state.dash_chat.append({"role": "user", "text": prompt})
-                    st.rerun()
+                    
+                    st.markdown("<br>", unsafe_allow_html=True)
+                    st.markdown("#### Chat")
+                    
+                    # 채팅 기록 출력
+                    for msg in st.session_state.dash_chat:
+                        with st.chat_message(msg["role"]):
+                            st.write(msg["text"])
+                    
+                    # 채팅 입력창
+                    if prompt := st.chat_input("Ask about this alert...", key="dash_chat_in"):
+                        st.session_state.dash_chat.append({"role": "user", "text": prompt})
+                        st.rerun()
 
     

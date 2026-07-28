@@ -1,6 +1,6 @@
-import streamlit as st
 import os
 import base64
+import streamlit as st
 
 # 1. 데이터 및 설정값
 INCIDENTS = [
@@ -36,8 +36,6 @@ except Exception:
 
 # 3. 공통 함수들
 def get_base64_image(image_filename):
-    # 실행 중인 파일(utils.py)의 위치를 기준으로 image 폴더 내의 파일을 찾습니다.
-    # 이렇게 하면 코드가 어떤 PC에 있든 상관없이 항상 해당 경로를 찾아갑니다.
     current_dir = os.path.dirname(os.path.abspath(__file__))
     full_path = os.path.join(current_dir, "image", image_filename)
     
@@ -46,27 +44,97 @@ def get_base64_image(image_filename):
             return f"data:image/png;base64,{base64.b64encode(img_file.read()).decode()}"
     return None
 
+# st.dialog 데코레이터를 이용해 안정적으로 동작하는 알림 억제 모달창
+@st.dialog("Suppress Alert")
+def open_suppress_dialog():
+    st.caption("7z.exe detected as Malware")
+    st.markdown("---")
+    
+    suppress_scope = st.radio(
+        "Suppress Scope",
+        [
+            "Suppress this specific alert (host based)",
+            "Suppress this alert once for all hosts"
+        ],
+        label_visibility="collapsed"
+    )
+    
+    opt3 = st.checkbox("Suppress for duration")
+    
+    duration_options = ["1 hour", "1 day", "1 week", "Indefinitely", "Custom"]
+    duration = st.radio(
+        "Duration",
+        duration_options,
+        label_visibility="collapsed",
+        disabled=not opt3
+    )
+    
+    if opt3 and duration == "Custom":
+        col_c1, col_c2 = st.columns([2, 1])
+        with col_c1:
+            custom_value = st.slider("Custom Value", min_value=1, max_value=90, value=10, label_visibility="collapsed")
+        with col_c2:
+            custom_unit = st.selectbox("Unit", ["Minutes", "Hours", "Days", "Weeks"], label_visibility="collapsed")
+    
+    st.markdown("<br>", unsafe_allow_html=True)
+    reason = st.text_area(
+        "Reason for suppression (optional):",
+        placeholder="Enter the reason for suppressing this alert...",
+        max_chars=500
+    )
+    
+    c_cancel, c_submit = st.columns(2)
+    with c_cancel:
+        if st.button("Cancel", use_container_width=True):
+            st.rerun()
+    with c_submit:
+        if st.button("Suppress", type="primary", use_container_width=True):
+            # 토스트 출력을 위한 상태 플래그 설정 후 창 닫기
+            st.session_state.show_suppress_toast = True
+            st.rerun()
+
 def render_top_header():
-    # 파일 경로 설정 (절대 경로 보장)
     current_dir = os.path.dirname(os.path.abspath(__file__))
     logo_path = os.path.join(current_dir, "image", "argus.png")
     
-    # 1. 파일 존재 여부 먼저 확인
-    if os.path.exists(logo_path):
-        # st.image가 HTML 직접 주입보다 안정적입니다
-        st.markdown(f"""
-            <div style='display: flex; align-items: center; gap: 15px; margin-bottom: 20px;'>
-                <img src='data:image/png;base64,{base64.b64encode(open(logo_path, "rb").read()).decode()}' width='50'>
-                <h1 style='margin: 0; padding: 0;'>ARGUS</h1>
-            </div>
+    # 페이지 로드 시 모달이 닫힌 상태에서 토스트 플래그가 켜져 있으면 우측 하단에 토스트 띄우기
+    if st.session_state.get("show_suppress_toast", False):
+        st.toast("Alert suppressed successfully!", icon="✅")
+        st.session_state.show_suppress_toast = False
+        
+    col_brand, col_popover = st.columns([11.5, 0.5])
+    
+    with col_brand:
+        logo_src = get_base64_image("argus.png")
+        if logo_src:
+            st.markdown(f"""
+                <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 10px;">
+                    <img src="{logo_src}" width="38" style="display: block; vertical-align: middle;">
+                    <h2 style="margin: 0; padding: 0; color: #ffffff; font-weight: 700; line-height: 1.2;">ARGUS</h2>
+                </div>
+            """, unsafe_allow_html=True)
+        else:
+            st.markdown("<h2 style='color: #ffffff; margin: 0;'>ARGUS</h2>", unsafe_allow_html=True)
+            
+    with col_popover:
+        unread_count = sum(1 for inc in INCIDENTS if inc.get("status") == "Unread")
+        
+        st.markdown("""
+            <style>
+                .bell-btn-wrapper {
+                    display: flex;
+                    justify-content: flex-end;
+                    margin-top: 5px;
+                }
+            </style>
         """, unsafe_allow_html=True)
-    else:
-        # 파일이 없을 경우 대비
-        st.markdown("<h1>ARGUS</h1>", unsafe_allow_html=True)
-        st.error(f"로고 파일을 찾을 수 없습니다: {logo_path}")
-
+        
+        btn_label = f"🔔  {unread_count}" if unread_count > 0 else "🔔"
+        
+        if st.button(btn_label, use_container_width=True, key="bell_notification_btn"):
+            open_suppress_dialog()
+            
 def render_custom_metric(col, icon_filename, label, value, sub_text):
-    # CSS 스타일을 포함한 마크다운 (kpi-block 스타일 정의 추가)
     img_src = get_base64_image(icon_filename)
     icon_html = f"<img src='{img_src}' width='40' style='filter: invert(1);'>" if img_src else ""
     
