@@ -5,23 +5,6 @@ sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from utils import STATUSES, ACTIONS, get_incident
 import streamlit as st
 
-@st.dialog("Mark this incident as Resolved?")
-def resolve_modal(inc):
-    st.write(f"**{inc['name']}**")
-    st.caption(f"🤖 {inc['ai']}")
-    
-    # 조치 여부와 상관없이 항상 확인을 묻는 안내 문구 출력
-    st.info("Are you sure you want to mark this incident as resolved?")
-    
-    c1, c2 = st.columns(2)
-    if c1.button("Cancel", use_container_width=True):
-        st.session_state.confirm_resolve = None
-        st.rerun()
-    if c2.button("Mark as Resolved", type="primary", use_container_width=True):
-        inc["status"] = "Resolved"
-        st.session_state.confirm_resolve = None
-        st.rerun()
-
 def get_sev_icon(sev):
     if sev == "High":
         return "⚠️"
@@ -29,18 +12,6 @@ def get_sev_icon(sev):
         return "🚨"
     else:
         return "🛡️"
-    
-# 상태 변경 감지 함수
-def handle_status_change(inc_id):
-    new_val = st.session_state[f"status_select_final_{inc_id}"]
-    if new_val == "Resolved":
-        st.session_state.confirm_resolve = inc_id
-    else:
-        # 다른 상태로 바뀔 때는 즉시 반영
-        for inc in st.session_state.incidents:
-            if inc["id"] == inc_id:
-                inc["status"] = new_val
-                break
 
 def render_alert_list():
     st.markdown("""
@@ -113,17 +84,20 @@ def render_alert_list():
             st.markdown(f"<div style='margin-top: 14px; color: #3b82f6; font-size: 14px;'>{'●' if unread else ''}</div>", unsafe_allow_html=True)
             
         with c_card:
+            # 사건 카드를 클릭할 때 상태가 Unread라면 In Progress로 자동 변경 및 위젯 상태 동기화
             card_label = f"{sev_icon}  {inc['name']}\n{inc['ai']}"
             if st.button(card_label, key=f"select_card_{inc['id']}", use_container_width=True):
                 if inc["status"] == "Unread":
                     inc["status"] = "In Progress"
+                    # 셀렉트박스의 세션 상태값도 함께 강제로 업데이트하여 즉시 반영되도록 함
+                    st.session_state[f"status_select_final_{inc['id']}"] = "In Progress"
                 st.session_state.selected = inc["id"]
                 st.rerun()
             
         with c_status:
             st.markdown("<div style='margin-top: 6px;'></div>", unsafe_allow_html=True)
             
-            # 모달 호출 없이 셀렉트박스 변경 즉시 인시던트 상태에 반영
+            # 셀렉트박스로 상태를 바꿀 때 모달 없이 즉시 반영
             new_status = st.selectbox(
                 "Status", STATUSES, 
                 index=STATUSES.index(inc["status"]),
@@ -134,11 +108,7 @@ def render_alert_list():
             if new_status != inc["status"]:
                 inc["status"] = new_status
                 st.rerun()
-       
 
-# ---------------------------------------------------------------------------
-# 상세 슬라이드 오버 패널 (우측 패널)
-# ---------------------------------------------------------------------------
 def render_detail_panel(inc):
     with st.container(border=True, height=620):
         h1, h2 = st.columns([9, 1])
@@ -188,6 +158,3 @@ def tab_alerts_view():
             render_detail_panel(get_incident(st.session_state.selected))
     else:
         render_alert_list()
-
-    if st.session_state.get("confirm_resolve"):
-        resolve_modal(get_incident(st.session_state.confirm_resolve))
