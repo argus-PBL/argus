@@ -33,7 +33,7 @@ def tab_dashboard():
                 
                 with c_btn:
                     if st.button(inc['name'], key=f"btn_{inc['id']}", use_container_width=True, 
-                                   type="primary" if is_selected else "secondary"):
+                                 type="primary" if is_selected else "secondary"):
                         st.session_state.dash_selected = inc['id']
                         st.rerun()
                 
@@ -47,16 +47,8 @@ def tab_dashboard():
             with st.container(border=True):
                 sel = get_incident(st.session_state.dash_selected)
                 
-                # 상단 헤더 및 닫기 버튼
-                c_header, c_close = st.columns([10, 1])
-                
-                with c_header:
-                    st.markdown(f"### {sel['name']} Details")
-                
-                with c_close:
-                    if st.button("✕", key="close_btn", use_container_width=True):
-                        st.session_state.dash_selected = None
-                        st.rerun()
+                # 닫기 버튼 코드를 제거하고 타이틀만 표시
+                st.markdown(f"### {sel['name']} Details")
                 
                 # 메인 영역: 좌측 그래프 / 우측 (AI Summary + Chat)
                 left_panel, right_panel = st.columns([1.4, 1])
@@ -84,5 +76,3 @@ def tab_dashboard():
                     if prompt := st.chat_input("Ask about this alert...", key="dash_chat_in"):
                         st.session_state.dash_chat.append({"role": "user", "text": prompt})
                         st.rerun()
-
-    
