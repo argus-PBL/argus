@@ -1,4 +1,0 @@
-streamlit == 1.59.2
-st-link-analysis
-pandas
-neo4j
