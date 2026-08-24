@@ -2,37 +2,34 @@ import sys
 import os
 import streamlit as st
 
-# utils 관련 함수 명시적 임포트
 from utils import (
     render_custom_metric, 
     get_incident, 
-    render_json_graph
+    render_json_graph,
+    INCIDENTS
 )
 
-# ai_service 함수들 명시적 임포트
 from views.ai_service import (
     generate_ai_summary, 
     get_chat_response, 
     get_ai_explanation
 )
 
-# neo4j_service 함수들 명시적 임포트
-from views.neo4j_service import (
-    fetch_neo4j_graph, 
-    get_all_scenario_ids
-)
-
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
-# 그래프를 전체 화면(팝업)으로 확대해주는 다이얼로그 함수
+def get_mock_scenario_ids():
+    return ["10303", "10311", "10406", "10408"]
+
+def fetch_mock_graph_data(scenario_id):
+    # 시나리오별 데이터를 따로 넣지 않으므로 빈 템플릿 반환
+    return {"nodes": [], "edges": []}
+
 @st.dialog("Attack Scenario Graph - Expanded View", width="large")
 def show_expanded_graph(raw_json):
     st.markdown("전체 화면으로 확대된 공격 시나리오 그래프입니다. 마우스 드래그와 휠을 통해 탐색할 수 있습니다.")
     render_json_graph(raw_json, height=600)
 
 def tab_dashboard():
-    
-    # 레이아웃 정렬 및 패널 세로 높이를 키우기 위한 CSS 커스텀
     st.markdown("""
         <style>
             div[data-testid="column"] {
@@ -54,8 +51,6 @@ def tab_dashboard():
                 display: flex;
                 flex-direction: column;
             }
-            
-            /* 확대 버튼을 정사각형 크기로 고정하고 우측 라인에 정렬 */
             div[data-testid="column"] button[kind="secondary"] {
                 height: 36px !important;
                 width: 36px !important;
@@ -70,7 +65,7 @@ def tab_dashboard():
         </style>
     """, unsafe_allow_html=True)
 
-    # 1. 상단 KPI
+    # 1. 상단 KPI (수정해야함)
     k1, k2, k3, k4 = st.columns(4)
     render_custom_metric(k1, "warning.png", "Host Threat Score", "9%", "Last refreshed: 11:06:17")
     render_custom_metric(k2, "loupe.png", "New Detections", "4,769", "Last refreshed: 11:06:17")
@@ -79,12 +74,10 @@ def tab_dashboard():
 
     st.markdown("<br>", unsafe_allow_html=True)
 
-    # 세션 상태 초기화 (dash_selected를 scenario_id 기반으로 관리)
     if "dash_selected" not in st.session_state:
         st.session_state["dash_selected"] = None
 
-    # 시나리오 ID 목록 선조회 (사이드바 및 패널 공용)
-    scenario_ids = get_all_scenario_ids()
+    scenario_ids = get_mock_scenario_ids()
     
     if scenario_ids and (st.session_state["dash_selected"] is None or st.session_state["dash_selected"] not in scenario_ids):
         st.session_state["dash_selected"] = scenario_ids[0]
@@ -92,7 +85,6 @@ def tab_dashboard():
     current_incident_id = st.session_state.get("dash_selected")
     is_panel_open = current_incident_id is not None
 
-    # 2. 레이아웃 설정
     if is_panel_open:
         col_main, col_panel = st.columns([1, 2.8], gap="medium")
     else:
@@ -104,9 +96,14 @@ def tab_dashboard():
             st.markdown("### Alerts")
             
             if not scenario_ids:
-                st.warning("DB에서 감지된 scenario_id가 없습니다.")
+                st.warning("표시할 시나리오 ID가 없습니다.")
             else:
-                scenario_names = {}  # 필요시 사건 이름 매핑
+                scenario_names = {
+                    "10303": "Scenario ID: 10303",
+                    "10311": "Scenario ID: 10311",
+                    "10406": "Scenario ID: 10406",
+                    "10408": "Scenario ID: 10408"
+                }
 
                 for sid in scenario_ids:
                     is_selected = current_incident_id == sid
@@ -129,11 +126,8 @@ def tab_dashboard():
         with col_panel:
             with st.container(border=True):
                 
-                # Neo4j 그래프 데이터 로딩
-                with st.spinner("Neo4j에서 실시간 공격 그래프 로딩 중..."):
-                    raw_json = fetch_neo4j_graph(current_incident_id)
+                raw_json = fetch_mock_graph_data(current_incident_id)
 
-                # 상세 슬라이드 패널 내부의 좌우 패널 구성 (그래프 | AI 요약 및 챗봇)
                 left_panel, right_panel = st.columns([1.4, 1], gap="medium")
                 
                 with left_panel:
@@ -144,79 +138,24 @@ def tab_dashboard():
                         if raw_json and "nodes" in raw_json and len(raw_json["nodes"]) > 0:
                             if st.button("⤢", key=f"expand_graph_btn_{current_incident_id}", help="전체 화면으로 확대"):
                                 show_expanded_graph(raw_json)
-
-                    # 그래프 렌더링 및 클릭 이벤트 연동 코드
-                    if raw_json is not None and isinstance(raw_json, dict):
-                        nodes = raw_json.get("nodes", [])
-                        edges = raw_json.get("edges", raw_json.get("links", []))
-                        
-                        if len(nodes) > 0:
-                            try:
-                                # 1. 그래프 렌더링 및 클릭된 선택 데이터 수신
-                                selected_data = render_json_graph(raw_json, height=400)
                                 
-                                st.markdown("---")
-                                st.markdown("#### 노드 및 엣지 상세 분석")
-                                
-                                # 2. 그래프에서 직접 노드를 클릭했을 때의 처리
-                                clicked_node = None
-                                if selected_data and isinstance(selected_data, dict):
-                                    selected_points = selected_data.get("selection", {}).get("points", [])
-                                    if selected_points:
-                                        point_idx = selected_points[0].get("pointIndex")
-                                        if point_idx is not None and point_idx < len(nodes):
-                                            clicked_node = nodes[point_idx].get("data", nodes[point_idx])
-                                
-                                # 3. 클릭된 노드가 없다면 셀렉트박스로 폴백 제공
-                                node_options = {f"[{n.get('data', n).get('label', 'Node')}] {n.get('data', n).get('name', 'Unknown')} (ID: {n.get('data', n).get('id', 'N/A')[-6:]})": n.get('data', n) for n in nodes}
-                                
-                                if clicked_node:
-                                    st.success(f"📌 그래프에서 선택된 노드: {clicked_node.get('name', 'Unknown')}")
-                                else:
-                                    selected_label = st.selectbox("또는 목록에서 노드를 직접 선택하세요:", list(node_options.keys()), key=f"edge_inspect_{current_incident_id}")
-                                    if selected_label:
-                                        clicked_node = node_options[selected_label]
-                                
-                                # 4. 선택된 노드가 존재할 경우 정보 및 연결된 엣지 출력
-                                if clicked_node:
-                                    clicked_node_id = clicked_node.get("id")
-                                    
-                                    col1, col2, col3 = st.columns(3)
-                                    col1.metric("노드 이름", str(clicked_node.get("name", "Unknown")))
-                                    col2.metric("노드 타입", str(clicked_node.get("label", "Node")))
-                                    col3.metric("노드 색상", str(clicked_node.get("color", "N/A")))
-                                    
-                                    # 연결된 엣지 필터링
-                                    related_edges = []
-                                    for e in edges:
-                                        edge_data = e.get("data", e)
-                                        src = str(edge_data.get("source") or edge_data.get("from"))
-                                        tgt = str(edge_data.get("target") or edge_data.get("to"))
-                                        
-                                        if src == str(clicked_node_id) or tgt == str(clicked_node_id):
-                                            related_edges.append(edge_data)
-                                            
-                                    st.markdown(f"##### 🔀 연결된 엣지 관계 ({len(related_edges)}개)")
-                                    if related_edges:
-                                        for idx, re_edge in enumerate(related_edges):
-                                            st.write(f"**Edge #{idx+1} 타입:** `{re_edge.get('label', 'UNKNOWN')}`")
-                                            st.json(re_edge)
-                                    else:
-                                        st.info("이 노드와 직접 연결된 엣지 데이터를 찾지 못했습니다.")
-                                
-                            except Exception as e:
-                                st.error(f"분석 중 오류 발생: {e}")
-                        else:
-                            st.warning("Neo4j에서 가져온 그래프 데이터에 노드가 없습니다.")
-                    else:
-                        st.warning(f"Neo4j DB에서 해당 시나리오(ID: {current_incident_id})의 그래프 데이터를 가져오지 못했습니다.")
                 
                 with right_panel:
                     st.markdown("### AI Summary")
                     st.markdown("<br>", unsafe_allow_html=True)
                     
+                    # 1. raw_json이 제대로 들어왔는지 확인하고 요약문 생성
+                    if raw_json and "nodes" in raw_json and len(raw_json["nodes"]) > 0:
+                        summary_text = generate_ai_summary(raw_json)
+                        st.info(summary_text)
+                    else:
+                        st.info("현재 선택된 시나리오에 대한 분석 데이터가 없습니다.")
+                    
                     if st.button("Alerts 탭에서 자세히 보기", key="go_to_alerts_tab", use_container_width=True, type="primary"):
-                        st.session_state.selected = current_incident_id
+                        # st.session_state.selected 대신 Alerts 탭이 감지하는 selected_incident에 시나리오 ID를 전달합니다.
+                        st.session_state.selected_incident = current_incident_id
+                        
+                        # 탭 전환 상태 설정 (앱 구조에 맞게 유지)
                         st.session_state.current_tab_name = "Alerts"
                         st.query_params["tab"] = "Alerts"
                         st.rerun()

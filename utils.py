@@ -2,13 +2,12 @@ import os
 import json
 import base64
 import streamlit as st
-import streamlit.components.v1 as components
 from st_link_analysis import EdgeStyle, NodeStyle, st_link_analysis
 
 # 페이지 기본 설정 (와이드 레이아웃 적용)
 st.set_page_config(layout="wide", page_title="ARGUS")
 
-# 1. 데이터 및 설정값
+# 1. 인메모리 데이터 및 설정값
 INCIDENTS = [
     {"id": "INC-001", "name": "phishing email", "severity": "High", "status": "Unread", "responded": False, "scenario_id": "10303"},
     {"id": "INC-002", "name": "GPPInstaller.exe detected as Ransomware", "severity": "High", "status": "In Progress", "responded": True, "scenario_id": "10311"},
@@ -91,7 +90,6 @@ def render_custom_metric(col, icon_filename, label, value, sub_text):
     """, unsafe_allow_html=True)
 
 # 3. st-link-analysis를 활용한 그래프 렌더링 함수
-# 3. st-link-analysis를 활용한 그래프 렌더링 함수
 def render_json_graph(raw_json, height=600):
     if not raw_json:
         st.warning("표시할 시나리오 데이터가 없습니다.")
@@ -108,7 +106,7 @@ def render_json_graph(raw_json, height=600):
         edges_data = []
 
     if not nodes_data and not edges_data:
-        st.warning("Neo4j에서 가져온 그래프 데이터에 노드가 없습니다.")
+        st.warning("표시할 그래프 데이터에 노드가 없습니다.")
         return None
 
     nodes_list = []
@@ -162,7 +160,7 @@ def render_json_graph(raw_json, height=600):
             })
 
     if not nodes_list:
-        st.warning("파싱된 노드가 없습니다. JSON 구조를 확인해주세요.")
+        st.warning("파싱된 노드가 없습니다.")
         return None
 
     edge_styles = [
@@ -171,7 +169,6 @@ def render_json_graph(raw_json, height=600):
     if not edge_styles:
         edge_styles = [EdgeStyle(label="RELATED", color="#a0aec0")]
 
-    # st-link-analysis 규격에 맞게 elements로 통합 전달
     all_elements = []
     for n in nodes_list:
         all_elements.append({"data": n})

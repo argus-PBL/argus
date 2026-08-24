@@ -4,8 +4,11 @@ sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
 from utils import STATUSES, ACTIONS, get_incident, render_json_graph
 from .ai_service import get_chat_response, generate_ai_summary
-from views.neo4j_service import fetch_neo4j_graph
 import streamlit as st
+
+def fetch_mock_graph_data(scenario_id):
+    # 시나리오별 데이터를 따로 넣지 않으므로 빈 템플릿 반환
+    return {"nodes": [], "edges": []}
 
 def get_sev_icon(sev):
     if sev == "High":
@@ -19,16 +22,6 @@ def get_sev_icon(sev):
 def show_expanded_graph(raw_json):
     st.markdown("전체 화면으로 확대된 공격 시나리오 그래프입니다. 마우스 드래그와 휠을 통해 탐색할 수 있습니다.")
     render_json_graph(raw_json, height=600)
-
-def get_incident_by_scenario_id(s_id):
-    """
-    scenario_id 또는 id가 일치하는 인시던트 객체를 안전하게 찾음
-    """
-    incidents = st.session_state.get("incidents", [])
-    for inc in incidents:
-        if str(inc.get("scenario_id")) == str(s_id) or str(inc.get("id")) == str(s_id):
-            return inc
-    return None
 
 def render_alert_list():
     st.markdown("""
@@ -68,17 +61,6 @@ def render_alert_list():
         div[data-testid="column"] div.stButton > button:hover {
             border-color: #58a6ff !important;
             background-color: #1f6feb15 !important;
-        }
-        div[data-testid="column"] div[data-testid="stSelectbox"] > div {
-            min-height: 80px !important;
-            display: flex !important;
-            align-items: center !important;
-        }
-        div[data-testid="column"] div[data-testid="stSelectbox"] div[data-baseweb="select"] {
-            background-color: #161b22 !important;
-            border: 1px solid #30363d !important;
-            border-radius: 10px !important;
-            min-height: 52px !important;
         }
     </style>
 """, unsafe_allow_html=True)
@@ -168,8 +150,7 @@ def render_detail_panel(inc):
             
         st.divider()
 
-        with st.spinner("Neo4j에서 실시간 공격 그래프 로딩 중..."):
-            raw_json = fetch_neo4j_graph(incident_id)
+        raw_json = fetch_mock_graph_data(incident_id)
 
         if is_fs:
             left_panel, right_panel = st.columns([1.3, 1], gap="medium")
@@ -185,13 +166,13 @@ def render_detail_panel(inc):
                 if raw_json and raw_json.get("nodes"):
                     render_json_graph(raw_json, height=420)
                 else:
-                    st.warning(f"Neo4j DB에서 해당 시나리오(ID: {incident_id})의 그래프 데이터를 가져오지 못했습니다.")
+                    st.warning("그래프 데이터를 찾을 수 없습니다.")
             target_container = right_panel
         else:
             if raw_json and raw_json.get("nodes"):
                 render_json_graph(raw_json, height=400)
             else:
-                st.warning(f"Neo4j DB에서 해당 시나리오(ID: {incident_id})의 그래프 데이터를 가져오지 못했습니다.")
+                st.warning("그래프 데이터를 찾을 수 없습니다.")
             target_container = st.container()
 
         with target_container:
@@ -239,21 +220,15 @@ def tab_alerts_view():
     if "is_fullscreen" not in st.session_state:
         st.session_state.is_fullscreen = False
 
-    # 1. 대시보드 등 외부에서 전달된 selected_incident가 있다면 우선 처리
     if "selected_incident" in st.session_state and st.session_state.selected_incident is not None:
-        target_inc = get_incident_by_scenario_id(st.session_state.selected_incident)
+        target_inc = next((i for i in st.session_state.get("incidents", []) if str(i.get("scenario_id")) == str(st.session_state.selected_incident)), None)
         if target_inc:
             st.session_state.selected = target_inc["id"]
         st.session_state.selected_incident = None
 
-    # 2. 메인 네비게이션 탭 상태가 "Alerts"가 아닐 수 있으므로 제어 (상위 라우터 연동 보완)
-    if "active_tab" in st.session_state:
-        st.session_state.active_tab = "Alerts"
-
     selected_id = st.session_state.get("selected")
     current_inc = get_incident(selected_id) if selected_id else None
 
-    # 3. 데이터가 존재하면 즉시 좌우 분할 레이아웃으로 목록과 패널을 동시 렌더링
     if current_inc:
         if current_inc["status"] == "Unread":
             current_inc["status"] = "In Progress"
