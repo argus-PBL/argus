@@ -29,7 +29,7 @@ def get_sev_icon(sev):
 @st.dialog("Attack Scenario Graph - Expanded View", width="large")
 def show_expanded_graph(scenario_id):
     st.markdown("전체 화면으로 확대된 공격 시나리오 그래프입니다.")
-    render_graph_section(f"alt_exp_{scenario_id}", scenario_id=scenario_id, height=600)
+    render_graph_section("alt_zoom", scenario_id=scenario_id, height=600)
 
 def render_alert_list():
     st.markdown("""
@@ -171,12 +171,10 @@ def render_detail_panel(inc):
                     if st.button("⤢", key=f"expand_graph_btn_alt_{inc['id']}",
                                  help="전체 화면으로 확대"):
                         show_expanded_graph(incident_id)
-                graph = render_graph_section(f"alt_{inc['id']}",
-                                             scenario_id=incident_id, height=420)
+                graph = render_graph_section("alt", scenario_id=incident_id, height=420)   # 전체화면 분기
             target_container = right_panel
         else:
-            graph = render_graph_section(f"alt_{inc['id']}",
-                                         scenario_id=incident_id, height=400)
+            graph = render_graph_section("alt", scenario_id=incident_id, height=400)   # 일반 분기
             target_container = st.container()
 
 

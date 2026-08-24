@@ -270,55 +270,44 @@ _MEMBER_COLS = """
     graph_node_type, graph_node_key, graph_node_label
 """
 
+def fetch_node_members(node_key, scenario_ids=None):
+    """노드 하나에 병합된 엔티티 원본 레코드 목록."""
+    sql = ("SELECT * FROM cdm_log "
+           "WHERE graph_node_key = ? AND datum_type != 'Event'")
+    params = [node_key]
+    if scenario_ids:
+        sql += " AND scenario_id IN (%s)" % ",".join("?" * len(scenario_ids))
+        params += list(scenario_ids)
+    sql += " ORDER BY datum_type, uuid"
 
-def fetch_node_members(node_key):
-    """
-    해당 노드 키로 병합된 모든 엔티티 행을 반환.
-    tgid 모드에서 같은 tgid 를 공유하는 스레드 Subject 들,
-    path 모드에서 같은 path 의 모든 프로세스 인스턴스가 전부 나온다.
-    """
-    if not node_key:
-        return []
-
-    if node_key.startswith("UNRESOLVED:"):
-        # 저장하지 않는 타입(MemoryObject 등). 원본 레코드가 없으므로 uuid만 돌려준다.
-        return [{"datum_type": "(unresolved)", "uuid": node_key.split(":", 1)[1],
-                 "graph_node_key": node_key, "graph_node_type": "UNRESOLVED"}]
-
-    rows = get_conn().execute(
-        f"SELECT {_MEMBER_COLS} FROM cdm_log "
-        "WHERE graph_node_key = :k AND datum_type IN "
-        f"({_ENTITY_IN}) ORDER BY datum_type, start_timestamp_nanos, id",
-        {"k": node_key},
-    ).fetchall()
+    conn = get_conn()
+    conn.row_factory = sqlite3.Row
+    rows = conn.execute(sql, params).fetchall()
     return [dict(r) for r in rows]
 
-
-def fetch_node_event_stats(node_key, start_ns, end_ns):
-    """노드가 기간 내에 관여한 이벤트 종류별 횟수 (클릭 패널 보조 정보)."""
-    sql = f"""
-    WITH ids AS (
-        SELECT uuid FROM cdm_log
-        WHERE graph_node_key = :k AND datum_type IN ({_ENTITY_IN})
-    )
-    SELECT e.event_type,
-           SUM(CASE WHEN e.subject_uuid           IN (SELECT uuid FROM ids) THEN 1 ELSE 0 END) AS as_subject,
-           SUM(CASE WHEN e.predicate_object_uuid  IN (SELECT uuid FROM ids) THEN 1 ELSE 0 END) AS as_object,
-           COUNT(*) AS total
-    FROM cdm_log AS e
-    WHERE e.datum_type = 'Event'
-      AND e.timestamp_nanos >= :start_ns AND e.timestamp_nanos < :end_ns
-      AND (e.subject_uuid IN (SELECT uuid FROM ids)
-           OR e.predicate_object_uuid IN (SELECT uuid FROM ids)
-           OR e.predicate_object2_uuid IN (SELECT uuid FROM ids))
-    GROUP BY e.event_type
-    ORDER BY total DESC
+def fetch_node_event_stats(node_key, start_ns, end_ns, scenario_ids=None):
+    """이 노드가 주체 또는 대상으로 참여한 이벤트를 event_type별로 집계."""
+    sql = """
+        SELECT e.event_type, COUNT(*) AS total
+          FROM cdm_log e
+          LEFT JOIN cdm_log s  ON s.uuid = e.subject_uuid
+                              AND s.datum_type = 'Subject'
+          LEFT JOIN cdm_log o1 ON o1.uuid = e.predicate_object_uuid
+                              AND o1.datum_type IN ('FileObject','NetFlowObject','Subject')
+         WHERE e.datum_type = 'Event'
+           AND e.timestamp_nanos >= ? AND e.timestamp_nanos < ?
+           AND (s.graph_node_key = ? OR o1.graph_node_key = ?)
     """
-    rows = get_conn().execute(
-        sql, {"k": node_key, "start_ns": int(start_ns), "end_ns": int(end_ns)}
-    ).fetchall()
-    return [dict(r) for r in rows]
+    params = [start_ns, end_ns, node_key, node_key]
+    if scenario_ids:
+        sql += " AND e.scenario_id IN (%s)" % ",".join("?" * len(scenario_ids))
+        params += list(scenario_ids)
+    sql += " GROUP BY e.event_type ORDER BY total DESC"
 
+    conn = get_conn()
+    conn.row_factory = sqlite3.Row
+    rows = conn.execute(sql, params).fetchall()
+    return [dict(r) for r in rows]
 
 # ---------------------------------------------------------------------------
 # 단독 실행 검증

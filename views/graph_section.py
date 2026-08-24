@@ -32,20 +32,24 @@ def render_graph_filters(key_prefix, scenario_id=None):
 
     c1, c2, c3 = st.columns([2, 1.2, 1.2])
 
+    saved_dates_key = f"{key_prefix}_dates_saved"
+    saved_dates = st.session_state.get(saved_dates_key, (lo_d, hi_d))
+
     with c1:
         picked = st.date_input(
-            "기간", value=(lo_d, hi_d), min_value=lo_d, max_value=hi_d,
+            "기간", value=saved_dates, min_value=lo_d, max_value=hi_d,
             key=f"{key_prefix}_dates", format="YYYY-MM-DD",
         )
         if isinstance(picked, (list, tuple)) and len(picked) == 2:
             s_d, e_d = picked
         else:
-            s_d = e_d = picked if not isinstance(picked, (list, tuple)) else picked[0]
+            s_d = e_d = picked[0] if isinstance(picked, (list, tuple)) else picked
+        st.session_state[saved_dates_key] = (s_d, e_d)
 
     mode_opts = ["tgid (프로세스 인스턴스)", "path (프로그램)"]
     saved_key = f"{key_prefix}_mode_saved"
     saved = st.session_state.get(saved_key, mode_opts[0])
-    
+
     with c2:
         mode_label = st.radio(
             "노드 병합 기준", mode_opts,
@@ -114,7 +118,7 @@ def render_graph_section(key_prefix, scenario_id=None, height=420,
                 cA, cB = st.columns([8, 1])
                 cB.button("✕", key=f"{key_prefix}_close_node",
                           on_click=lambda: st.session_state.pop(state_key, None))
-                render_node_detail(node_key, start_ns, end_ns)
+                render_node_detail(node_key, start_ns, end_ns, scenarios)
         else:
             st.caption("노드를 더블클릭하면 병합된 레코드 전체를 볼 수 있습니다.")
 

@@ -249,12 +249,12 @@ def _extract_clicked_node(result):
     return None
 
 
-def render_node_detail(node_key, start_ns, end_ns):
+def render_node_detail(node_key, start_ns, end_ns, scenario_ids=None):
     """노드에 병합된 모든 엔티티 속성 + 이벤트 통계 표시."""
     import pandas as pd
     import db
 
-    members = db.fetch_node_members(node_key)
+    members = db.fetch_node_members(node_key, scenario_ids)
     st.markdown(f"##### 🔎 `{node_key}`")
     if not members:
         st.info("이 노드에 해당하는 원본 레코드가 없습니다 (저장하지 않는 타입).")
@@ -283,7 +283,7 @@ def render_node_detail(node_key, start_ns, end_ns):
         df = df.drop(columns=["start_timestamp_nanos"])
     st.dataframe(df, use_container_width=True, hide_index=True)
 
-    stats = db.fetch_node_event_stats(node_key, start_ns, end_ns)
+    stats = db.fetch_node_event_stats(node_key, start_ns, end_ns, scenario_ids)
     if stats:
         with st.expander(f"이벤트 통계 ({sum(s['total'] for s in stats)}건)"):
             st.dataframe(pd.DataFrame(stats), use_container_width=True,
