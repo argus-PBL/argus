@@ -2,13 +2,16 @@ import sys
 import os
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
-from utils import STATUSES, ACTIONS, get_incident, render_json_graph
+from utils import STATUSES, ACTIONS, get_incident # , render_json_graph
 from .ai_service import get_chat_response, generate_ai_summary
 import streamlit as st
 
-def fetch_mock_graph_data(scenario_id):
-    # 시나리오별 데이터를 따로 넣지 않으므로 빈 템플릿 반환
-    return {"nodes": [], "edges": []}
+# 새로 추가된 import
+from views.graph_section import render_graph_section
+
+# def fetch_mock_graph_data(scenario_id):
+#     # 시나리오별 데이터를 따로 넣지 않으므로 빈 템플릿 반환
+#     return {"nodes": [], "edges": []}
 
 def get_sev_icon(sev):
     if sev == "High":
@@ -18,10 +21,15 @@ def get_sev_icon(sev):
     else:
         return "🛡️"
 
+# @st.dialog("Attack Scenario Graph - Expanded View", width="large")
+# def show_expanded_graph(raw_json):
+#     st.markdown("전체 화면으로 확대된 공격 시나리오 그래프입니다. 마우스 드래그와 휠을 통해 탐색할 수 있습니다.")
+#     render_json_graph(raw_json, height=600)
+
 @st.dialog("Attack Scenario Graph - Expanded View", width="large")
-def show_expanded_graph(raw_json):
-    st.markdown("전체 화면으로 확대된 공격 시나리오 그래프입니다. 마우스 드래그와 휠을 통해 탐색할 수 있습니다.")
-    render_json_graph(raw_json, height=600)
+def show_expanded_graph(scenario_id):
+    st.markdown("전체 화면으로 확대된 공격 시나리오 그래프입니다.")
+    render_graph_section(f"alt_exp_{scenario_id}", scenario_id=scenario_id, height=600)
 
 def render_alert_list():
     st.markdown("""
@@ -150,7 +158,8 @@ def render_detail_panel(inc):
             
         st.divider()
 
-        raw_json = fetch_mock_graph_data(incident_id)
+                # [OLD] raw_json = fetch_mock_graph_data(incident_id)
+        graph = None
 
         if is_fs:
             left_panel, right_panel = st.columns([1.3, 1], gap="medium")
@@ -159,30 +168,59 @@ def render_detail_panel(inc):
                 with c_title:
                     st.markdown(f"#### Attack Scenario: {incident_id}")
                 with c_btn:
-                    if raw_json and raw_json.get("nodes"):
-                        if st.button("⤢", key=f"expand_graph_btn_alt_{inc['id']}", help="전체 화면으로 확대"):
-                            show_expanded_graph(raw_json)
-
-                if raw_json and raw_json.get("nodes"):
-                    render_json_graph(raw_json, height=420)
-                else:
-                    st.warning("그래프 데이터를 찾을 수 없습니다.")
+                    if st.button("⤢", key=f"expand_graph_btn_alt_{inc['id']}",
+                                 help="전체 화면으로 확대"):
+                        show_expanded_graph(incident_id)
+                graph = render_graph_section(f"alt_{inc['id']}",
+                                             scenario_id=incident_id, height=420)
             target_container = right_panel
         else:
-            if raw_json and raw_json.get("nodes"):
-                render_json_graph(raw_json, height=400)
-            else:
-                st.warning("그래프 데이터를 찾을 수 없습니다.")
+            graph = render_graph_section(f"alt_{inc['id']}",
+                                         scenario_id=incident_id, height=400)
             target_container = st.container()
+
+
+        # raw_json = fetch_mock_graph_data(incident_id)
+
+        # if is_fs:
+        #     left_panel, right_panel = st.columns([1.3, 1], gap="medium")
+        #     with left_panel:
+        #         c_title, c_btn = st.columns([7, 0.4], gap="small")
+        #         with c_title:
+        #             st.markdown(f"#### Attack Scenario: {incident_id}")
+        #         with c_btn:
+        #             if raw_json and raw_json.get("nodes"):
+        #                 if st.button("⤢", key=f"expand_graph_btn_alt_{inc['id']}", help="전체 화면으로 확대"):
+        #                     show_expanded_graph(raw_json)
+
+        #         if raw_json and raw_json.get("nodes"):
+        #             render_json_graph(raw_json, height=420)
+        #         else:
+        #             st.warning("그래프 데이터를 찾을 수 없습니다.")
+        #     target_container = right_panel
+        # else:
+        #     if raw_json and raw_json.get("nodes"):
+        #         render_json_graph(raw_json, height=400)
+        #     else:
+        #         st.warning("그래프 데이터를 찾을 수 없습니다.")
+        #     target_container = st.container()
 
         with target_container:
             st.markdown("#### AI Summary")
-            if raw_json and raw_json.get("nodes"):
+            if graph and graph.get("nodes"):
                 with st.spinner("AI 분석 중..."):
-                    # ai_explanation = generate_ai_summary(raw_json)
-                    ai_explanation = "AI 요약문 생성 기능은 현재 토큰 제한으로 인해 비활성화되어 있습니다."
+                    # ai_explanation = generate_ai_summary(graph)
+                    ai_explanation = "AI 요약문 생성 기능은 현재 토큰 제한으로 인해 비활성화되어 있습니다."             
             else:
                 ai_explanation = "분석할 그래프 데이터가 없습니다."
+                
+            # st.markdown("#### AI Summary") 이후 원래 코드 -> 주석처리 
+            # if raw_json and raw_json.get("nodes"):
+            #     with st.spinner("AI 분석 중..."):
+            #         # ai_explanation = generate_ai_summary(raw_json)
+            #         ai_explanation = "AI 요약문 생성 기능은 현재 토큰 제한으로 인해 비활성화되어 있습니다."
+            # else:
+            #     ai_explanation = "분석할 그래프 데이터가 없습니다."
 
             st.markdown(f"""
                 <div style='background-color: #161b22; padding: 12px; border-radius: 6px; border: 1px solid #30363d; font-size: 13px; color: #c9d1d9; line-height: 1.5;'>
@@ -211,7 +249,8 @@ def render_detail_panel(inc):
             history.append({"role": "user", "text": prompt})
             with st.spinner("답변 생성 중..."):
                 openai_history = [{"role": m["role"], "content": m["text"]} for m in history[:-1]]
-                ai_response = get_chat_response(raw_json if raw_json else {}, prompt, openai_history)
+                # ai_response = get_chat_response(raw_json if raw_json else {}, prompt, openai_history)
+                ai_response = get_chat_response(graph or {}, prompt, openai_history)
             history.append({"role": "assistant", "text": ai_response})
             st.rerun()
 
