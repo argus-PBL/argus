@@ -179,7 +179,8 @@ def render_detail_panel(inc):
             st.markdown("#### AI Summary")
             if raw_json and raw_json.get("nodes"):
                 with st.spinner("AI 분석 중..."):
-                    ai_explanation = generate_ai_summary(raw_json)
+                    # ai_explanation = generate_ai_summary(raw_json)
+                    ai_explanation = "AI 요약문 생성 기능은 현재 토큰 제한으로 인해 비활성화되어 있습니다."
             else:
                 ai_explanation = "분석할 그래프 데이터가 없습니다."
 

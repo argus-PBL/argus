@@ -7,7 +7,7 @@ from st_link_analysis import EdgeStyle, NodeStyle, st_link_analysis
 # 페이지 기본 설정 (와이드 레이아웃 적용)
 st.set_page_config(layout="wide", page_title="ARGUS")
 
-# 1. 인메모리 데이터 및 설정값
+# INCIDENTS랑 get_incident는 app.py에서 사용중
 INCIDENTS = [
     {"id": "INC-001", "name": "phishing email", "severity": "High", "status": "Unread", "responded": False, "scenario_id": "10303"},
     {"id": "INC-002", "name": "GPPInstaller.exe detected as Ransomware", "severity": "High", "status": "In Progress", "responded": True, "scenario_id": "10311"},
