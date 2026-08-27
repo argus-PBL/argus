@@ -1,5 +1,5 @@
 import streamlit as st
-from utils import INCIDENTS, SEV_COLOR, ACTIONS, ALLOWLIST, STATUSES, get_incident, render_top_header
+from utils import INCIDENTS, ACTIONS, ALLOWLIST, STATUSES, get_incident, render_top_header
 from views.dashboard import tab_dashboard
 from views.alerts import tab_alerts_view
 from views.allowlist import tab_allowlist_view
@@ -90,9 +90,13 @@ st.markdown(
             box-shadow: 0 0 8px rgba(88, 166, 255, 0.4) !important;
             cursor: pointer !important;
         }
+        
+        div[data-testid="stMarkdownContainer"] iframe {
+            background-color: #0e1117 !important;
+        }
     </style>
     """,
-    unsafe_allow_html=True,
+    unsafe_allow_html=True
 )
 
 # ---------------------------------------------------------------------------
